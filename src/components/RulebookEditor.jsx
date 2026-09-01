@@ -109,7 +109,7 @@ export default function RulebookEditor({
               <th>then stage</th>
               <th>then next</th>
               <th>in</th>
-              <th>cost</th>
+              <th>extra cost</th>
               <th>order</th>
             </tr>
           </thead>
@@ -229,7 +229,9 @@ export default function RulebookEditor({
         The rulebook is data, not code. Changing behaviour means editing a row, not shipping a
         deploy. Order is load-bearing — the first matching row wins — which is why the two
         structural rows above and below cannot be moved: the stop row must outrank everything, and
-        the catch-all must be reachable by anything no one anticipated.
+        the catch-all must be reachable by anything no one anticipated. The cost column is EXTRA
+        weight only — a dial always consumes one rung whatever a row says, so no edit here can make
+        calling free.
       </p>
     </div>
   )

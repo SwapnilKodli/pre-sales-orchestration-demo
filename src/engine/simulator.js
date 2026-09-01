@@ -186,6 +186,13 @@ export function handle(world, record, event, rules) {
   for (const action of rule.actions) {
     if (action === 'call') {
       world.dialLog.push(now)
+      // THE DIAL ITSELF ALWAYS CONSUMES A RUNG, recorded here rather than left
+      // to the row's declared cost. A row is data and can be edited to zero; if
+      // pacing depended on that number, an edit could make dialling free and the
+      // per-day cap would quietly stop existing. The row's `cost` is EXTRA
+      // weight on top of this (a decline burns the ladder faster), never the
+      // thing that makes an attempt count.
+      chargeLadder(record, now, 1)
       fired.push('called')
       note(record, now, 'action', 'Call placed. The outcome will arrive on a later pass.')
     } else if (action.startsWith('message:')) {
@@ -227,13 +234,16 @@ export function handle(world, record, event, rules) {
     }
   }
 
-  // Cost is data on the row, and it is charged here — never by a channel
-  // adapter, which is what stops one attempt being counted twice.
+  // Extra weight declared by the row, charged here — never by a channel adapter,
+  // which is what stops one attempt being counted twice.
   if (rule.cost > 0) {
     chargeLadder(record, now, rule.cost)
+  }
+  if (rule.cost > 0 || dialled) {
     const ladder = ladderState(record, now)
+    const charged = rule.cost + (dialled ? 1 : 0)
     note(record, now, 'ladder',
-      `Ladder charged ${rule.cost} — ${record.attempts.length}/${LADDER_TOTAL} rungs used.` +
+      `Ladder charged ${charged} — ${record.attempts.length}/${LADDER_TOTAL} rungs used.` +
       (ladder.left ? '' : ` No rung left (${ladder.why}).`))
   }
 

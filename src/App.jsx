@@ -234,8 +234,9 @@ export default function App() {
                 rows where position <em>is</em> the guarantee are locked in place.
               </li>
               <li>
-                <strong>Cost is data on the row.</strong> The executor charges the ladder, never the
-                channel adapter — so one attempt can never be counted twice.
+                <strong>A dial always costs a rung.</strong> The executor records it, never the
+                channel adapter and never the rule row — so one attempt cannot be counted twice, and
+                no edit to the rulebook can make calling free. The row's cost is extra weight on top.
               </li>
               <li>
                 <strong>Unknown is not a pass.</strong> The booking gate treats a fact no one asked

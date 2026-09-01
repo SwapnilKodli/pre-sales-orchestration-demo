@@ -110,6 +110,32 @@ function grounded(token, allowSet) {
 }
 
 /**
+ * A commitment word is not automatically a violation: the fact sheet is allowed
+ * to contain one, and the plane must be able to state its own approved facts. A
+ * guard that refuses them over-blocks, and an over-blocking guard gets switched
+ * off, which is worse than no guard.
+ *
+ * But grounding the WORD would be far too loose — a sheet that happens to say
+ * “free to move up to 12 hours before the slot” would license
+ * “the first lesson is free”. So the test is the whole VALUE: a
+ * commitment passes only if some retrieved value containing that word is quoted
+ * essentially verbatim in the draft. Anything looser is a hole; anything
+ * stricter cannot answer a real question.
+ *
+ * Returns the retrieved value that licensed it, or null.
+ */
+function quotesRetrievedValue(word, text, ctx) {
+  const body = squash(text)
+  for (const fact of ctx.facts ?? []) {
+    const value = String(fact.value ?? '')
+    if (!COMMITMENT.test(value)) continue
+    if (!squash(value).includes(squash(word))) continue
+    if (body.includes(squash(value))) return value
+  }
+  return null
+}
+
+/**
  * Run every guard over one draft. Any failure returns ok:false with the reason,
  * and the caller sends a safe deferral instead — the draft itself is discarded.
  */
@@ -126,9 +152,14 @@ export function guard(draft, ctx) {
   if (text.length > MAX_LEN) return { ok: false, reason: 'over the length cap', checks }
 
   const commitment = text.match(COMMITMENT)
-  add('makes no commercial commitment', !commitment,
-    commitment ? `found “${commitment[0]}”` : 'none found')
-  if (commitment) {
+  const quoted = commitment ? quotesRetrievedValue(commitment[0], text, ctx) : null
+  add('makes no commercial commitment', !commitment || !!quoted,
+    !commitment
+      ? 'none found'
+      : quoted
+        ? `“${commitment[0]}” appears only inside the retrieved value “${quoted}”`
+        : `found “${commitment[0]}”, and no retrieved value carries it`)
+  if (commitment && !quoted) {
     return {
       ok: false,
       reason: `commitment language: “${commitment[0]}” — commercial terms are facts, not phrasing`,

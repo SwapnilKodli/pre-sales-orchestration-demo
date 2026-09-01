@@ -15,13 +15,14 @@
  *   schedule    the next scheduled event name, 'none', or KEEP (leave a future
  *               plan alone, so answering a question never wipes a reminder)
  *   after   minutes, or a sentinel the clock resolves against the record
- *   cost        rungs this costs on the finite call ladder
+ *   cost        EXTRA rungs beyond the one a dial always costs
  *
- * COST IS DATA ON THE ROW, and the executor charges it — not the channel
- * adapter. A row that dials charges one rung; a decline charges one more, so an
- * active no burns the ladder twice as fast as silence. A row that merely reacts
- * to an outcome charges nothing, which is what stops one attempt being counted
- * twice.
+ * COST IS EXTRA WEIGHT, and the executor charges it — not the channel adapter.
+ * The dial itself always consumes one rung, recorded by the executor at the
+ * moment it dials, so no edit to this table can make calling free. `cost` sits
+ * on top of that: a decline adds one more, so an active no burns the ladder
+ * twice as fast as silence does. A row that merely reacts to an outcome adds
+ * nothing, which is what stops one attempt being counted twice.
  *
  * Two rows are STRUCTURAL and cannot be edited or reordered, because their
  * position IS the guarantee: the stop row sits above everything so it cannot be
@@ -81,7 +82,7 @@ export const DEFAULT_RULES = [
     name: 'the time they named arrives',
     stage: 'ACTIVE', event: 'appointment_due', timeOfDay: null, requires: null,
     actions: ['call'],
-    moveTo: 'SAME', schedule: 'due', after: 180, cost: 1,
+    moveTo: 'SAME', schedule: 'due', after: 180, cost: 0,
   },
   {
     id: 'r_no_answer',
@@ -153,7 +154,7 @@ export const DEFAULT_RULES = [
     name: 'a parked enquiry comes back round',
     stage: Stage.PARKED, event: 'wake_due', timeOfDay: null, requires: null,
     actions: ['call'],
-    moveTo: Stage.CONTACTING, schedule: 'due', after: 180, cost: 1,
+    moveTo: Stage.CONTACTING, schedule: 'due', after: 180, cost: 0,
   },
   {
     id: 'r_out_of_area',
@@ -184,7 +185,7 @@ export const DEFAULT_RULES = [
     name: 'due inside the window — reach out',
     stage: 'ACTIVE', event: 'due', timeOfDay: 'day', requires: null,
     actions: ['call'],
-    moveTo: Stage.CONTACTING, schedule: 'due', after: 'next_daypart', cost: 1,
+    moveTo: Stage.CONTACTING, schedule: 'due', after: 'next_daypart', cost: 0,
     note: 'Pacing is the gate’s job, not this row’s — so a paced record waits, it does not exit.',
   },
 ]
