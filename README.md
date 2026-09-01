@@ -40,10 +40,27 @@ src/components/     the page
 
 ```bash
 npm install && npm run dev
+npm test          # the stress suite
 ```
 
 The dev server serves the app under its base path, not at the server root — open the URL the CLI
 prints. `npm run build` produces `dist/`.
+
+## Tests
+
+`npm test` runs `tests/stress.test.js` — 39 tests over determinism, the gate
+invariants, 500 fuzzed rulebooks, a degenerate empty rulebook, 200 seeds, 20,000
+generated drafts, and an adversarial inbound corpus.
+
+The suite draws a line between two kinds of property. **Rulebook-dependent**
+outcomes — where records end up — may change freely; that is the whole claim of
+behaviour-as-data. **Gate invariants** must hold for *any* rulebook, including
+one an editor could produce by accident: never call outside the window, never
+exceed the system ceiling, never dial a spent ladder, never act on someone who
+opted out, never walk a record backwards, never leave a live record with nothing
+scheduled, never send an ungrounded fact. If a rule row can break one of those,
+the guarantee was procedural rather than structural — and that is the bug. Two
+were found and fixed this way; see the commit history.
 
 ## Constraints this build holds to
 
