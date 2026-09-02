@@ -1,7 +1,11 @@
 # Autonomous Pre-Sales Orchestration — demonstration build
 
-A reconstruction of a lead-to-appointment orchestration architecture, running entirely in the
-browser on synthetic data.
+**I designed and built this system, and it runs in production**: an enquiry arrives, and a machine
+carries it to a booked appointment — deciding when to call, when to stay quiet, when to give up, and
+when to say nothing at all, with no person in the loop.
+
+This repository is a reconstruction of its architecture, rebuilt from scratch on synthetic data and
+running entirely in the browser. The demo is a rebuild. The thinking is not.
 
 > **Demonstration build.** Synthetic data throughout; no production data, client information, or
 > proprietary logic. Reconstructed to show the architecture.
@@ -61,6 +65,32 @@ opted out, never walk a record backwards, never leave a live record with nothing
 scheduled, never send an ungrounded fact. If a rule row can break one of those,
 the guarantee was procedural rather than structural — and that is the bug. Two
 were found and fixed this way; see the commit history.
+
+## What broke, and what it changed
+
+The page carries six failures written up at the level of mechanism — four from the production
+system, two found in this repository by the test suite, with the fixes for both in the commit
+history. Every one of them was silence rather than a crash: an idempotency key built from an
+identifier the upstream platform reused, so every outcome after the first was discarded for weeks; a
+retry state that rescheduled itself, holding about seventy leads perfectly still while the central
+"no live lead without a next action" invariant passed the whole time; a message template that had
+never been approved, failing quietly inside a connector designed never to raise; an automated stop
+that overruled five consecutive human restarts.
+
+Six principles sit alongside them, each traced to the incident that produced it — the model
+proposes and code decides, fail closed rather than quiet, liveness is not progress, unknown is not a
+pass, structural beats procedural, three states and no fourth.
+
+## What this architecture does not solve
+
+Coverage has to be modelled in advance, so a question outside the fact sheet becomes an aborted
+message rather than an answer. Ordered rules are legible at sixteen rows and get harder to reason
+about as the table grows, because a row's meaning depends on every row above it and there is no
+conflict detection. The store-as-scheduler is one indexed column — right at thousands of records,
+wrong at millions. A fixed seed proves the run is deterministic, which is not the same as proving it
+is correct. And the system cannot tell whether a refusal was *right*: a lead it disqualified never
+reaches a human, so it never produces an outcome to learn from, which makes the most expensive
+failure — a good lead quietly killed — the one the data is structurally incapable of showing.
 
 ## Constraints this build holds to
 

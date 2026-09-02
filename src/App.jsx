@@ -6,6 +6,7 @@ import Inspector from './components/Inspector.jsx'
 import ArchMap from './components/ArchMap.jsx'
 import Pipeline from './components/Pipeline.jsx'
 import Rulebook from './components/Rulebook.jsx'
+import Reflection from './components/Reflection.jsx'
 import { buildWorld } from './engine/seed.js'
 import { DEFAULT_RULES } from './engine/rulebook.js'
 import { step, runMany, boardCounts, nextDue } from './engine/simulator.js'
@@ -110,6 +111,11 @@ export default function App() {
             An enquiry arrives, and a machine carries it to a booked appointment — deciding when to
             call, when to stay quiet, when to give up, and when to say nothing at all, without a
             person in the loop.
+          </p>
+          <p className="small muted" style={{ maxWidth: '52ch', marginTop: 'var(--s4)', marginBottom: 0 }}>
+            I designed and built this system, and it runs in production. What follows is a
+            reconstruction of its architecture on synthetic data — the demo is a rebuild, the
+            thinking behind it is not.
           </p>
         </header>
 
@@ -283,14 +289,16 @@ export default function App() {
           </div>
         </section>
 
+        <Reflection />
+
         <section style={{ paddingTop: 'var(--s8)' }}>
           <p className="eyebrow">Results</p>
           <h2 style={{ marginBottom: 'var(--s4)' }}>What the production system is</h2>
           <p className="small muted" style={{ maxWidth: '64ch' }}>
-            In production: ~30,000 lines, 43 test suites / ~2,600 assertions, a 78-row rulebook held
-            as data. This demo reconstructs the architecture on synthetic data, and holds it with 39
-            stress tests over determinism, the gate invariants, 500 fuzzed rulebooks and an
-            adversarial inbound corpus.
+            The system I built runs to ~30,000 lines, 43 test suites / ~2,600 assertions, and a
+            78-row rulebook held as data. This demo reconstructs its architecture on synthetic data
+            and holds it with 39 stress tests over determinism, the gate invariants, 500 fuzzed
+            rulebooks and an adversarial inbound corpus.
           </p>
           <div style={{ marginTop: 'var(--s4)', maxWidth: 520 }}><HonestyLabel /></div>
         </section>
