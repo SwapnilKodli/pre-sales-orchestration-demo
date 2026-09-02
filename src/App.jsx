@@ -1,12 +1,19 @@
-import React, { useMemo, useState } from 'react'
-import { Section, HonestyLabel } from './components/Common.jsx'
-import ArchitectureDiagram from './components/ArchitectureDiagram.jsx'
-import LeadBoard from './components/LeadBoard.jsx'
-import RulebookEditor from './components/RulebookEditor.jsx'
-import TwoPlane from './components/TwoPlane.jsx'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { SkipForward, Play, RotateCcw } from 'lucide-react'
+import { HonestyLabel, Readout, Stage, Meter, CountUp } from './components/Common.jsx'
+import Timeline from './components/Timeline.jsx'
+import Inspector from './components/Inspector.jsx'
+import ArchMap from './components/ArchMap.jsx'
+import Pipeline from './components/Pipeline.jsx'
+import Rulebook from './components/Rulebook.jsx'
 import { buildWorld } from './engine/seed.js'
 import { DEFAULT_RULES } from './engine/rulebook.js'
 import { step, runMany, boardCounts, nextDue } from './engine/simulator.js'
+import { fmt, fmtShort } from './engine/clock.js'
+import { CEILING_PER_HOUR, callsInLastHour } from './engine/safety.js'
+import { LADDER_TOTAL, attemptsSpent } from './engine/checks.js'
+import { END, BOARD_ORDER, Stage as S } from './engine/stages.js'
+import { inFlight } from './components/derive.js'
 
 const SEED = 20310303
 
@@ -17,274 +24,281 @@ const SEED = 20310303
  */
 const REPLAY_PASSES = 120
 
-function fresh() {
+/**
+ * The console never opens empty. A blank first frame is the worst possible
+ * first impression for a demo whose whole claim is that it runs, so it boots
+ * mid-run at an interesting state and Reset goes back to zero for anyone who
+ * wants to watch it from the beginning.
+ */
+const BOOT_PASSES = 40
+
+function blank() {
   const w = buildWorld(SEED)
   w.unmatched = 0
   return w
 }
-
-/** The default rulebook's own outcome, computed once, as the comparison point. */
-function baselineCounts() {
-  return boardCounts(runMany(fresh(), DEFAULT_RULES, REPLAY_PASSES))
-}
+const booted = (rules) => runMany(blank(), rules, BOOT_PASSES)
 
 export default function App() {
-  const [world, setWorld] = useState(fresh)
+  const [world, setWorld] = useState(() => booted(DEFAULT_RULES))
   const [rules, setRules] = useState(DEFAULT_RULES)
   const [dirty, setDirty] = useState(false)
-  const baseline = useMemo(baselineCounts, [])
+  const [selectedId, setSelectedId] = useState(null)
+  const [view, setView] = useState('timeline')
+  const [focusRule, setFocusRule] = useState(null)
+  const rulebookRef = useRef(null)
+
+  const baseline = useMemo(() => boardCounts(runMany(blank(), DEFAULT_RULES, REPLAY_PASSES)), [])
+  const replayCounts = useMemo(() => boardCounts(runMany(blank(), rules, REPLAY_PASSES)), [rules])
 
   const canStep = nextDue(world) !== null
+  const counts = boardCounts(world)
+  const selected = world.records.find((r) => r.id === selectedId) ?? null
+  const firedRule = world.feed[0]
+    ? world.records.find((r) => r.id === world.feed[0].id)?.history
+      .filter((h) => h.at === world.feed[0].at && h.rule)
+      .slice(-1)[0]?.rule ?? null
+    : null
 
-  const onStep = () => setWorld((w) => step(w, rules).world)
-  const onRun = (n) => setWorld((w) => runMany(w, rules, n))
-  const onReset = () => setWorld(fresh())
-
-  const onChangeRules = (next) => {
-    setRules(next)
-    setDirty(true)
+  const jumpToRule = (name) => {
+    setFocusRule(name)
+    rulebookRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  const onReplay = () => {
-    setWorld(runMany(fresh(), rules, REPLAY_PASSES))
-    setDirty(false)
-  }
-
-  const onResetRules = () => {
-    setRules(DEFAULT_RULES)
-    setWorld(runMany(fresh(), DEFAULT_RULES, REPLAY_PASSES))
-    setDirty(false)
-  }
-
-  /**
-   * The rulebook comparison is a like-for-like replay of the SAME budget under
-   * the current rows — never the live board's own pass count, which would
-   * compare a 40-pass snapshot against a 120-pass baseline and read as a
-   * behaviour change that is really just a different amount of elapsed time.
-   */
-  const replayCounts = useMemo(
-    () => boardCounts(runMany(fresh(), rules, REPLAY_PASSES)),
-    [rules],
-  )
+  // Clear the focus flag once the jump has happened, so re-clicking the same
+  // row scrolls again rather than being swallowed as an unchanged prop.
+  useEffect(() => {
+    if (!focusRule) return undefined
+    const t = setTimeout(() => setFocusRule(null), 700)
+    return () => clearTimeout(t)
+  }, [focusRule])
 
   return (
     <>
-      <header className="hero">
-        <div className="shell">
+      <div className="topbar">
+        <span className="topbar-id">
+          Autonomous Pre-Sales Orchestration <span>· demonstration build</span>
+        </span>
+        <span className="topbar-spacer" />
+        <div className="topbar-meters">
+          <Readout k="clock" v={fmt(world.now)} />
+          <Readout k="pass" v={world.steps} />
+          <span className="readout">
+            <span className="k">ceiling</span>
+            <Meter used={callsInLastHour(world, world.now)} total={CEILING_PER_HOUR}
+              label={`${callsInLastHour(world, world.now)} of ${CEILING_PER_HOUR} calls this hour`} />
+          </span>
+        </div>
+        <div className="transport">
+          <button data-primary="true" onClick={() => setWorld((w) => step(w, rules).world)} disabled={!canStep}>
+            <SkipForward size={13} strokeWidth={1.8} /> Step
+          </button>
+          <button onClick={() => setWorld((w) => runMany(w, rules, 40))} disabled={!canStep}>
+            <Play size={13} strokeWidth={1.8} /> Run 40
+          </button>
+          <button onClick={() => { setWorld(blank()); setSelectedId(null) }}>
+            <RotateCcw size={13} strokeWidth={1.8} /> Reset
+          </button>
+        </div>
+      </div>
+
+      <div className="shell">
+        <header className="hero">
           <div className="rule" />
-          <p className="eyebrow">Demonstration build · reconstructed architecture</p>
           <h1>Autonomous Pre-Sales Orchestration</h1>
-          <p className="hero-thesis">
+          <p className="thesis">
             An enquiry arrives, and a machine carries it to a booked appointment — deciding when to
             call, when to stay quiet, when to give up, and when to say nothing at all, without a
             person in the loop.
           </p>
+        </header>
+
+        {/* ── the machine stays, the argument scrolls ─────────────────── */}
+        <div className="console-wrap">
+          <div className="console">
+            <div className="console-head">
+              <div className="tabs" role="tablist" aria-label="console view">
+                {[['timeline', 'Timeline'], ['list', 'Records'], ['map', 'Architecture']].map(([id, label]) => (
+                  <button key={id} role="tab" aria-selected={view === id} onClick={() => setView(id)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <span className="topbar-spacer" />
+              <span className="micro faint mono">{inFlight(world)}/{world.records.length} scheduled</span>
+            </div>
+
+            <div className="console-body">
+              <div className="console-main">
+                {view === 'timeline' && (
+                  <Timeline world={world} selectedId={selectedId} onSelect={setSelectedId} />
+                )}
+                {view === 'list' && (
+                  <div className="rows">
+                    {world.records.map((r) => (
+                      <button key={r.id} className="row" data-sel={r.id === selectedId}
+                        onClick={() => setSelectedId(r.id)}>
+                        <span>
+                          <span className="row-name">{r.name}</span>{' '}
+                          <span className="row-sub">{r.id}</span>
+                          <br />
+                          <span className="row-sub">
+                            {r.nextAction === 'none'
+                              ? 'no further action — end stage'
+                              : `${r.nextAction} · ${fmtShort(r.nextActionAt)}`}
+                            {'  '}
+                            <Meter used={attemptsSpent(r)} total={LADDER_TOTAL} />
+                          </span>
+                        </span>
+                        <Stage value={r.stage} end={END.has(r.stage)} done={r.stage === S.ATTENDED} />
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {view === 'map' && <ArchMap world={world} />}
+              </div>
+
+              <div className="console-side">
+                <Inspector world={world} record={selected} onJumpToRule={jumpToRule} />
+                <div className="feed">
+                  {world.feed.length === 0 && <div className="faint">press Step to run a pass</div>}
+                  {world.feed.slice(0, 8).map((f, i) => (
+                    <div key={i}>{fmtShort(f.at)} — {f.line}</div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="commentary">
+            <section>
+              <p className="eyebrow">What you are looking at</p>
+              <h2>A queue, a rulebook, and a gate</h2>
+              <p>
+                Every enquiry is one record with one column that matters: <em>when to look at this
+                next</em>. A loop takes whichever record is due soonest, finds the first rule whose
+                conditions hold, and does what that rule says.
+              </p>
+              <p>
+                There is no timer. Each pass advances the clock to the next scheduled moment and
+                processes exactly one record, so the same seed always produces the same run.
+              </p>
+              <HonestyLabel />
+            </section>
+
+            <section>
+              <p className="eyebrow">What this replaced</p>
+              <h2>Fifteen to twenty people, per client</h2>
+              <p className="small">
+                This pipeline traditionally required 15–20 people per client. The demo runs it with
+                none.
+              </p>
+              <div className="stat-strip">
+                <div className="stat"><span className="n"><CountUp to={world.records.length} /></span><span className="k">records</span></div>
+                <div className="stat"><span className="n"><CountUp to={rules.length} /></span><span className="k">rules as data</span></div>
+                <div className="stat"><span className="n"><CountUp to={BOARD_ORDER.length} /></span><span className="k">stages</span></div>
+                <div className="stat"><span className="n">0</span><span className="k">people in loop</span></div>
+              </div>
+            </section>
+
+            <section>
+              <p className="eyebrow">Read the timeline</p>
+              <h2>Time is the axis</h2>
+              <p className="small">
+                One lane per record. Shaded bands are hours outside the contact window, when nothing
+                may dial — the gaps are the safety gate doing its job. A hollow ring is work already
+                scheduled; an arrow at the right edge is a record parked with a wake so far out it
+                sits beyond this view.
+              </p>
+              <p className="small">
+                Refusals are drawn the same way everywhere on this page: inverted. Black means the
+                system said no.
+              </p>
+            </section>
+
+            <section>
+              <p className="eyebrow">Where the numbers are</p>
+              <h2>Current standing</h2>
+              <div>
+                {BOARD_ORDER.filter((s) => counts[s] > 0).map((s) => (
+                  <span key={s} style={{ display: 'inline-block', marginRight: 6, marginBottom: 6 }}>
+                    <Stage value={`${s} ${counts[s]}`} end={END.has(s)} />
+                  </span>
+                ))}
+              </div>
+            </section>
+          </div>
         </div>
-      </header>
 
-      <Section eyebrow="What this replaced" title="Fifteen to twenty people, per client">
-        <p className="lede" style={{ marginBottom: 22 }}>
-          This pipeline traditionally required 15–20 people per client. The demo runs it with none.
-        </p>
-        <div className="stat-row">
-          <div className="stat">
-            <span className="n">1</span>
-            <span className="k">record store</span>
-          </div>
-          <div className="stat">
-            <span className="n">16</span>
-            <span className="k">rules, held as data</span>
-          </div>
-          <div className="stat">
-            <span className="n">12</span>
-            <span className="k">stages in the machine</span>
-          </div>
-          <div className="stat">
-            <span className="n">0</span>
-            <span className="k">people in the loop</span>
-          </div>
-        </div>
-      </Section>
-
-      <Section eyebrow="What it does" title="A queue, a rulebook, and a gate">
-        <div className="two-col">
-          <div>
-            <p>
-              Every enquiry is one record with one column that matters: <em>when to look at this
-              next</em>. A loop takes whichever record is due soonest, finds the first rule whose
-              conditions hold, and does what that rule says — place a call, send a message, ask one
-              qualifying question, hold a slot, or wait.
-            </p>
-            <p>
-              A call goes out on one pass. Its outcome comes back a few passes later, re-enters
-              through the same door, and moves the record on. No one presses anything in between.
-            </p>
-          </div>
-          <div>
-            <p>
-              The rules are rows in a table, not branches in code, so changing what the system does
-              is an edit rather than a release. Whether an outreach may legally leave the building
-              is decided somewhere else again, by a gate that treats every uncertain answer as a no.
-            </p>
-            <p>
-              And a language model is allowed to write the sentences — but never to decide the
-              moment, the channel, or what is true.
-            </p>
-          </div>
-        </div>
-      </Section>
-
-      <Section
-        eyebrow="Architecture"
-        title="Who is allowed to decide what"
-        lede="Four planes. The record store holds the queue, the decision core reads the rulebook, the safety gate decides whether anything may leave, and the language plane is handed facts and hands back words."
-      >
-        <ArchitectureDiagram />
-      </Section>
-
-      <Section
-        eyebrow="Live demo · 1 of 3"
-        title="The board"
-        lede="Fourteen synthetic enquiries to a driving school, moving through the state machine. You drive the clock."
-      >
-        <div style={{ marginBottom: 22 }}>
-          <HonestyLabel />
-        </div>
-        <LeadBoard
-          world={world}
-          onStep={onStep}
-          onRun={onRun}
-          onReset={onReset}
-          canStep={canStep}
-        />
-      </Section>
-
-      <Section
-        eyebrow="Live demo · 2 of 3"
-        title="The rulebook"
-        lede="Edit a row, replay from the start, and watch where the fourteen records end up instead."
-      >
-        <RulebookEditor
-          rules={rules}
-          onChange={onChangeRules}
-          onReplay={onReplay}
-          onResetRules={onResetRules}
-          baseline={baseline}
-          current={replayCounts}
-          dirty={dirty}
-        />
-      </Section>
-
-      <Section
-        eyebrow="Live demo · 3 of 3"
-        title="The two-plane boundary"
-        lede="Send the assistant something hostile, or ask it something the fact sheet cannot answer. Watch where it stops."
-      >
-        <TwoPlane now={world.now} />
-      </Section>
-
-      <Section eyebrow="The engineering decision">
-        <div className="callout">
-          <h3>Why separate the language plane from the control plane?</h3>
-          <p>
-            A model that both retrieves and phrases will eventually state something plausible and
-            wrong. Constraining it to phrase only facts the deterministic plane supplied makes
-            ungrounded claims structurally impossible rather than statistically unlikely.
+        {/* ── the centrepiece ──────────────────────────────────────────── */}
+        <section style={{ paddingTop: 'var(--s8)' }}>
+          <p className="eyebrow">The boundary</p>
+          <h2 style={{ marginBottom: 'var(--s3)' }}>A model may phrase a fact. It may never source one.</h2>
+          <p className="small muted" style={{ maxWidth: '62ch', marginBottom: 'var(--s5)' }}>
+            Send the assistant something hostile, or ask it something the fact sheet cannot answer.
+            Watch where it stops.
           </p>
-          <div className="tradeoff">
-            <p className="eyebrow" style={{ marginBottom: 8 }}>The trade-off</p>
-            <p style={{ marginBottom: 0 }}>
-              Every fact the system might need must be modelled in advance. The assistant cannot
-              improvise, so coverage gaps surface as aborted messages rather than as confident
-              errors. You trade a smooth answer you cannot trust for a visible gap you can fix.
+          <Pipeline now={world.now} />
+        </section>
+
+        {/* ── the rulebook ─────────────────────────────────────────────── */}
+        <section ref={rulebookRef} style={{ paddingTop: 'var(--s8)' }}>
+          <p className="eyebrow">Behaviour as data</p>
+          <h2 style={{ marginBottom: 'var(--s3)' }}>The rulebook</h2>
+          <p className="small muted" style={{ maxWidth: '62ch', marginBottom: 'var(--s5)' }}>
+            Edit a row, reorder it, or switch it off. Replay the board and watch where the fourteen
+            records land instead.
+          </p>
+          <Rulebook
+            rules={rules}
+            onChange={(next) => { setRules(next); setDirty(true) }}
+            onReplay={() => { setWorld(runMany(blank(), rules, REPLAY_PASSES)); setDirty(false) }}
+            onResetRules={() => { setRules(DEFAULT_RULES); setWorld(booted(DEFAULT_RULES)); setDirty(false) }}
+            baseline={baseline}
+            current={replayCounts}
+            dirty={dirty}
+            firedRule={firedRule}
+            focusRule={focusRule}
+          />
+        </section>
+
+        {/* ── the decision ─────────────────────────────────────────────── */}
+        <section style={{ paddingTop: 'var(--s8)' }}>
+          <p className="eyebrow">The engineering decision</p>
+          <div className="callout" style={{ marginTop: 'var(--s4)' }}>
+            <h3>Why separate the language plane from the control plane?</h3>
+            <p>
+              A model that both retrieves and phrases will eventually state something plausible and
+              wrong. Constraining it to phrase only facts the deterministic plane supplied makes
+              ungrounded claims structurally impossible rather than statistically unlikely.
             </p>
+            <div className="tradeoff">
+              <p className="eyebrow" style={{ marginBottom: 6 }}>The trade-off</p>
+              <p style={{ marginBottom: 0 }}>
+                Every fact the system might need must be modelled in advance. The assistant cannot
+                improvise, so coverage gaps surface as aborted messages rather than as confident
+                errors. You trade a smooth answer you cannot trust for a visible gap you can fix.
+              </p>
+            </div>
           </div>
-        </div>
-      </Section>
+        </section>
 
-      <Section eyebrow="Technical depth" title="Stack and the choices that mattered">
-        <div className="two-col">
-          <div>
-            <p className="eyebrow">Stack</p>
-            <ul className="bullets">
-              <li>React and Vite. One extra runtime dependency, for icons.</li>
-              <li>
-                No backend, no API calls, no keys. The simulation, the rulebook and the guards all
-                run in the page, and the page issues zero network requests — the fonts are bundled
-                with it.
-              </li>
-              <li>
-                All data is generated at runtime from a fixed seed, so every run of the board tells
-                the same story. Nothing is committed as data.
-              </li>
-              <li>Deployed as static files from a build step in CI.</li>
-            </ul>
-          </div>
-          <div>
-            <p className="eyebrow">Choices</p>
-            <ul className="bullets">
-              <li>
-                <strong>The store is the scheduler.</strong> One indexed due-at column instead of a
-                queue. Fewer moving parts, and a record's whole future is legible in its own row —
-                at the cost of fan-out, which this volume does not need.
-              </li>
-              <li>
-                <strong>Ordered rows, first match wins.</strong> Ordering is load-bearing, which is
-                a real hazard: a row moved is a behaviour change with no diff in the code. The two
-                rows where position <em>is</em> the guarantee are locked in place.
-              </li>
-              <li>
-                <strong>A dial always costs a rung.</strong> The executor records it, never the
-                channel adapter and never the rule row — so one attempt cannot be counted twice, and
-                no edit to the rulebook can make calling free. The row's cost is extra weight on top.
-              </li>
-              <li>
-                <strong>Unknown is not a pass.</strong> The booking gate treats a fact no one asked
-                about as unsatisfied, and drops to the cheaper tier.
-              </li>
-              <li>
-                <strong>Every uncertain answer blocks.</strong> An unreadable switch, an
-                unrecognised channel, a predicate that does not exist — all resolve to “do not
-                contact”.
-              </li>
-            </ul>
-          </div>
-        </div>
-      </Section>
-
-      <Section eyebrow="Results" title="What the production system is">
-        <p className="lede" style={{ marginBottom: 22 }}>
-          In production: ~30,000 lines, 43 test suites / ~2,600 assertions, a 78-row rulebook held
-          as data. This demo reconstructs the architecture on synthetic data.
-        </p>
-        <div className="stat-row">
-          <div className="stat">
-            <span className="n">~30k</span>
-            <span className="k">lines</span>
-          </div>
-          <div className="stat">
-            <span className="n">43</span>
-            <span className="k">test suites</span>
-          </div>
-          <div className="stat">
-            <span className="n">~2,600</span>
-            <span className="k">assertions</span>
-          </div>
-          <div className="stat">
-            <span className="n">78</span>
-            <span className="k">rulebook rows</span>
-          </div>
-        </div>
-        <div style={{ marginTop: 22 }}>
-          <HonestyLabel />
-        </div>
-      </Section>
+        <section style={{ paddingTop: 'var(--s8)' }}>
+          <p className="eyebrow">Results</p>
+          <h2 style={{ marginBottom: 'var(--s4)' }}>What the production system is</h2>
+          <p className="small muted" style={{ maxWidth: '64ch' }}>
+            In production: ~30,000 lines, 43 test suites / ~2,600 assertions, a 78-row rulebook held
+            as data. This demo reconstructs the architecture on synthetic data, and holds it with 39
+            stress tests over determinism, the gate invariants, 500 fuzzed rulebooks and an
+            adversarial inbound corpus.
+          </p>
+          <div style={{ marginTop: 'var(--s4)', maxWidth: 520 }}><HonestyLabel /></div>
+        </section>
+      </div>
 
       <footer>
         <div className="shell">
-          <p style={{ marginBottom: 6 }}>
-            Autonomous Pre-Sales Orchestration — demonstration build.
-          </p>
+          <p style={{ marginBottom: 4 }}>Autonomous Pre-Sales Orchestration — demonstration build.</p>
           <p style={{ marginBottom: 0 }}>
             Northwind Driving School is invented for this page. All names, numbers, localities and
             outcomes are synthetic and generated in the browser from a fixed seed.
