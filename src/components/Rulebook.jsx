@@ -3,8 +3,16 @@ import { ArrowUp, ArrowDown, RotateCcw, Play } from 'lucide-react'
 import { STOP_ROW, FALLBACK_ROW, STAGE_CHOICES, NEXT_CHOICES, AFTER_SENTINELS } from '../engine/rulebook.js'
 import { CHECK_LABELS } from '../engine/checks.js'
 import { BOARD_ORDER, END } from '../engine/stages.js'
+import { outcomes } from './derive.js'
 import { Stage } from './Common.jsx'
 import CodePanel, { MATCHER_SOURCE } from './CodePanel.jsx'
+
+/** A signed change against the default rulebook, or nothing when it did not move. */
+function delta(base, now) {
+  if (base === now) return null
+  const d = now - base
+  return <span className="outcome-delta">{base} → {now} ({d > 0 ? `+${d}` : d})</span>
+}
 
 const TIMES = [
   { v: '', label: 'any time' },
@@ -37,7 +45,8 @@ function Locked({ rule, mark }) {
 }
 
 export default function Rulebook({
-  rules, onChange, onReplay, onResetRules, baseline, current, dirty, firedRule, focusRule,
+  rules, onChange, onReplay, onResetRules, baseline, current, baselineOutcome, currentOutcome,
+  dirty, firedRule, focusRule,
 }) {
   const bodyRef = useRef(null)
 
@@ -65,9 +74,14 @@ export default function Rulebook({
     { label: 'make a decline cost three rungs', apply: () => onChange(rules.map((r) => (r.id === 'r_declined' ? { ...r, cost: 3 } : r))) },
     { label: 'allow ruling someone out before asking', apply: () => onChange(rules.map((r) => (r.id === 'r_out_of_area' ? { ...r, requires: null } : r))) },
     { label: 'retire instead of parking', apply: () => onChange(rules.map((r) => (r.id === 'r_not_now' ? { ...r, moveTo: 'EXHAUSTED' } : r))) },
+    { label: 'let a decline end the conversation', apply: () => onChange(rules.map((r) => (r.id === 'r_declined' ? { ...r, moveTo: 'EXHAUSTED', schedule: 'none' } : r))) },
+    { label: 'drop the row that honours a stated time', apply: () => onChange(rules.map((r) => (r.id === 'r_stated_time' ? { ...r, off: true } : r))) },
   ]
 
   const changed = BOARD_ORDER.filter((s) => (baseline[s] ?? 0) !== (current[s] ?? 0))
+  const sameOutcome =
+    baselineOutcome.booked === currentOutcome.booked &&
+    baselineOutcome.kept === currentOutcome.kept
 
   return (
     <div>
@@ -162,8 +176,37 @@ export default function Rulebook({
         </table>
       </div>
 
-      <div style={{ border: 'var(--line)', borderRadius: 'var(--r)', padding: 'var(--s4)', marginTop: 'var(--s3)' }}>
-        <p className="eyebrow" style={{ marginBottom: 8 }}>Where the fourteen stand after 120 passes under these rows</p>
+      <div className="outcome-panel">
+        <p className="eyebrow" style={{ marginBottom: 10 }}>What these rows produce, over 120 passes</p>
+        <div className="outcome-row">
+          <span className="outcome-fig">
+            <span className="n">{currentOutcome.booked}</span>
+            <span className="k">appointments booked</span>
+            {delta(baselineOutcome.booked, currentOutcome.booked)}
+          </span>
+          <span className="outcome-fig">
+            <span className="n">{currentOutcome.kept}</span>
+            <span className="k">kept</span>
+            {delta(baselineOutcome.kept, currentOutcome.kept)}
+          </span>
+          <span className="outcome-fig">
+            <span className="n">{currentOutcome.touches}</span>
+            <span className="k">outreach actions</span>
+            {delta(baselineOutcome.touches, currentOutcome.touches)}
+          </span>
+        </div>
+        {sameOutcome ? (
+          <p className="small muted" style={{ margin: '0 0 var(--s4)' }}>
+            These rows book the same number of appointments as the default. Not every rule change is
+            a revenue lever — this one moves where records end up without moving the outcome, and
+            saying so is more useful than implying otherwise.
+          </p>
+        ) : (
+          <p className="small" style={{ margin: '0 0 var(--s4)' }}>
+            Same fourteen enquiries, same seed, same clock. The only difference is the rows.
+          </p>
+        )}
+        <p className="eyebrow" style={{ marginBottom: 8 }}>And where the fourteen end up</p>
         <div style={{ marginBottom: 8 }}>
           {BOARD_ORDER.filter((s) => (current[s] ?? 0) > 0).map((s) => (
             <span key={s} style={{ display: 'inline-block', marginRight: 6, marginBottom: 6 }}>

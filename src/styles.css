@@ -645,3 +645,54 @@ footer { border-top: 1px solid var(--ink); margin-top: var(--s8); padding: var(-
   .log-ref { display: inline-block; padding: var(--s1) 0; }
   select, input[type='number'] { min-height: 36px; }
 }
+
+/* ══════════════════════════════════════════════════════════ outcomes */
+
+.lede-claim {
+  font-size: var(--t-lede);
+  line-height: 1.5;
+  max-width: 58ch;
+  margin: var(--s5) 0 0;
+  padding-left: var(--s4);
+  border-left: 3px solid var(--ink);
+}
+
+.outcome-inline { color: var(--g70); white-space: nowrap; }
+.outcome-inline strong { color: var(--ink); }
+@media (max-width: 820px) { .outcome-inline { white-space: normal; } }
+
+.outcome-panel {
+  border: 1px solid var(--ink);
+  border-radius: var(--r);
+  padding: var(--s4);
+  margin-top: var(--s3);
+}
+
+.outcome-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--s4);
+  margin-bottom: var(--s3);
+}
+
+.outcome-fig { display: block; }
+.outcome-fig .n { font-family: var(--serif); font-size: 2rem; line-height: 1; display: block; font-variant-numeric: tabular-nums; }
+.outcome-fig .k {
+  display: block;
+  font-size: var(--t-micro);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--g55);
+  margin-top: var(--s2);
+}
+/* a moved number reads as inversion, the same language a refusal uses */
+.outcome-delta {
+  display: inline-block;
+  margin-top: var(--s2);
+  background: var(--ink);
+  color: var(--paper);
+  padding: 1px 7px;
+  border-radius: var(--r);
+  font-family: var(--mono);
+  font-size: var(--t-micro);
+}

@@ -7,6 +7,17 @@ when to say nothing at all, with no person in the loop.
 This repository is a reconstruction of its architecture, rebuilt from scratch on synthetic data and
 running entirely in the browser. The demo is a rebuild. The thinking is not.
 
+Zero human minutes from enquiry to booked appointment. On the production system this reconstructs,
+analysis of 2,050 recorded calls identified the two behaviours that most raise site-visit
+commitment — one of them is a rulebook row here; the other is deliberately out of scope, because it
+is a commercial commitment, and commercial commitments are facts rather than phrasing.
+
+Everything the page counts is counted from the run: appointments booked, appointments kept, outreach
+actions, and the median gap between an enquiry arriving and first contact. Editing a rulebook row
+and replaying shows what those rows *produce*, not only where records end up — the same mechanic,
+read as a business lever. The one assumed number anywhere is three minutes of human attention per
+outreach, and it is labelled as an assumption where it is used.
+
 > **Demonstration build.** Synthetic data throughout; no production data, client information, or
 > proprietary logic. Reconstructed to show the architecture.
 

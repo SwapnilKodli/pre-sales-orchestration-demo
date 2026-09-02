@@ -6,7 +6,7 @@
  * does not record, the answer is to leave it out — not to infer it here.
  */
 
-import { DAY, HOUR } from '../engine/clock.js'
+import { DAY, HOUR, MIN } from '../engine/clock.js'
 import { END } from '../engine/stages.js'
 
 /** Which history entries are refusals — the interesting ones. */
@@ -159,4 +159,64 @@ export const GATE_STATE_TEXT = {
   answered: 'answered',
   asked: 'asked, no answer yet',
   never: 'never asked',
+}
+
+/* ─────────────────────────────────────────────────── outcomes, not config */
+
+/**
+ * Minutes of human attention one outreach would cost — dialling, waiting for an
+ * answer, writing the note. An ASSUMPTION, stated as one wherever it is shown,
+ * and the only assumed number on the page. Everything it multiplies is counted
+ * from the run.
+ */
+export const MINUTES_PER_TOUCH = 3
+
+const isOutreach = (h) =>
+  h.kind === 'action' && (h.text.startsWith('Call placed') || h.text.startsWith('Message sent'))
+
+/**
+ * What the run actually produced, in the terms someone buying this would use.
+ *
+ * "Booked" is a record the booking gate ran for, or one holding a time the
+ * enquirer named themselves — both are an appointment on the calendar. "Kept"
+ * is narrower and harder: they turned up. The gap between the two is the point
+ * of the booking gate, so both are shown rather than the flattering one.
+ */
+export function outcomes(world) {
+  const booked = world.records.filter((r) => r.tier !== null || r.statedTimeAt !== null).length
+  const kept = world.records.filter((r) => r.stage === 'ATTENDED').length
+
+  let touches = 0
+  const gaps = []
+  for (const r of world.records) {
+    const own = r.history.filter(isOutreach)
+    touches += own.length
+    if (own.length) gaps.push((own[0].at - r.createdAt) / MIN)
+  }
+  gaps.sort((a, b) => a - b)
+  const median = gaps.length
+    ? (gaps.length % 2 ? gaps[(gaps.length - 1) / 2] : (gaps[gaps.length / 2 - 1] + gaps[gaps.length / 2]) / 2)
+    : null
+
+  return {
+    enquiries: world.records.length,
+    booked,
+    kept,
+    touches,
+    humanMinutes: touches * MINUTES_PER_TOUCH,
+    contacted: gaps.length,
+    medianFirstTouch: median,
+    slowestFirstTouch: gaps.length ? gaps[gaps.length - 1] : null,
+  }
+}
+
+export function humanHours(minutes) {
+  return minutes < 90 ? `${minutes} min` : `${(minutes / 60).toFixed(1)} h`
+}
+
+export function gapLabel(mins) {
+  if (mins === null) return '—'
+  if (mins < 1) return 'immediate'
+  if (mins < 90) return `${Math.round(mins)} min`
+  return `${(mins / 60).toFixed(1)} h`
 }
