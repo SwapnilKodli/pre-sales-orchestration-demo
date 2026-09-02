@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useLayoutEffect, useRef } from 'react'
 import { Info } from 'lucide-react'
 
 export function HonestyLabel() {
@@ -52,13 +52,20 @@ const reduced = () =>
  */
 export function CountUp({ to, duration = 240 }) {
   const ref = useRef(null)
-  useEffect(() => {
+
+  useLayoutEffect(() => {
     const node = ref.current
     if (!node) return undefined
-    if (reduced() || duration === 0) {
-      node.textContent = String(to)
-      return undefined
-    }
+
+    // THE VALUE IS WRITTEN FIRST, ALWAYS. requestAnimationFrame does not fire in
+    // a hidden or throttled tab, and the effect will not re-run on its own once
+    // the tab is shown — so an animation-only counter sits at zero permanently
+    // for anyone who loads the page in a background tab. The number is the
+    // point; the count-up is decoration on top of a value that is already right.
+    node.textContent = String(to)
+
+    if (reduced() || duration === 0 || document.visibilityState !== 'visible') return undefined
+
     let raf = 0
     const start = performance.now()
     const tick = (t) => {
@@ -66,9 +73,17 @@ export function CountUp({ to, duration = 240 }) {
       const eased = 1 - Math.pow(1 - p, 3)
       node.textContent = String(Math.round(to * eased))
       if (p < 1) raf = requestAnimationFrame(tick)
+      else node.textContent = String(to)
     }
     raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
+    return () => {
+      cancelAnimationFrame(raf)
+      // a cancelled animation must still leave the true value behind
+      node.textContent = String(to)
+    }
   }, [to, duration])
-  return <span ref={ref} className="num">0</span>
+
+  // No children: React never has text of its own here to reconcile against the
+  // value written above.
+  return <span ref={ref} className="num" />
 }

@@ -14,7 +14,7 @@ import { fmt, fmtShort } from './engine/clock.js'
 import { CEILING_PER_HOUR, callsInLastHour } from './engine/safety.js'
 import { LADDER_TOTAL, attemptsSpent } from './engine/checks.js'
 import { END, BOARD_ORDER, Stage as S } from './engine/stages.js'
-import { census } from './components/derive.js'
+import { census, outcomes, humanHours, gapLabel, MINUTES_PER_TOUCH } from './components/derive.js'
 
 const SEED = 20310303
 
@@ -53,10 +53,14 @@ export default function App() {
   const rulebookRef = useRef(null)
 
   const baseline = useMemo(() => boardCounts(runMany(blank(), DEFAULT_RULES, REPLAY_PASSES)), [])
-  const replayCounts = useMemo(() => boardCounts(runMany(blank(), rules, REPLAY_PASSES)), [rules])
+  const replayWorld = useMemo(() => runMany(blank(), rules, REPLAY_PASSES), [rules])
+  const replayCounts = useMemo(() => boardCounts(replayWorld), [replayWorld])
+  const baselineOutcome = useMemo(() => outcomes(runMany(blank(), DEFAULT_RULES, REPLAY_PASSES)), [])
+  const replayOutcome = useMemo(() => outcomes(replayWorld), [replayWorld])
 
   const canStep = nextDue(world) !== null
   const counts = boardCounts(world)
+  const o = outcomes(world)
   const selected = world.records.find((r) => r.id === selectedId) ?? null
   const firedRule = world.feed[0]
     ? world.records.find((r) => r.id === world.feed[0].id)?.history
@@ -123,7 +127,14 @@ export default function App() {
             call, when to stay quiet, when to give up, and when to say nothing at all, without a
             person in the loop.
           </p>
-          <p className="small muted" style={{ maxWidth: '52ch', marginTop: 'var(--s4)', marginBottom: 0 }}>
+          <p className="lede-claim">
+            Zero human minutes from enquiry to booked appointment. On the production system this
+            reconstructs, analysis of 2,050 recorded calls identified the two behaviours that most
+            raise site-visit commitment — one of them is a rulebook row below; the other is
+            deliberately out of scope here, because it is a commercial commitment, and commercial
+            commitments are facts rather than phrasing.
+          </p>
+          <p className="small muted" style={{ maxWidth: '54ch', marginTop: 'var(--s4)', marginBottom: 0 }}>
             I designed and built this system, and it runs in production. What follows is a
             reconstruction of its architecture on synthetic data — the demo is a rebuild, the
             thinking behind it is not.
@@ -162,7 +173,10 @@ export default function App() {
                 ))}
               </div>
               <span className="topbar-spacer" />
-              <span className="micro faint mono">{census(world).scheduled}/{world.records.length} scheduled</span>
+              <span className="micro mono outcome-inline">
+                <strong>{o.enquiries}</strong> enquiries · <strong>{o.booked}</strong> booked ·{' '}
+                <strong>{o.kept}</strong> kept · <strong>0</strong> human minutes
+              </span>
             </div>
 
             <div className="console-body">
@@ -230,18 +244,45 @@ export default function App() {
             </section>
 
             <section>
-              <p className="eyebrow">What this replaced</p>
-              <h2>Fifteen to twenty people, per client</h2>
-              <p className="small">
-                This pipeline traditionally required 15–20 people per client. The demo runs it with
-                none.
-              </p>
+              <p className="eyebrow">What it changes</p>
+              <h2>The work it did instead of a person</h2>
               <div className="stat-strip">
-                <div className="stat"><span className="n"><CountUp to={world.records.length} /></span><span className="k">records</span></div>
-                <div className="stat"><span className="n"><CountUp to={rules.length} /></span><span className="k">rules as data</span></div>
-                <div className="stat"><span className="n"><CountUp to={BOARD_ORDER.length} /></span><span className="k">stages</span></div>
-                <div className="stat"><span className="n">0</span><span className="k">people in loop</span></div>
+                <div className="stat"><span className="n"><CountUp to={o.booked} /></span><span className="k">appointments booked</span></div>
+                <div className="stat"><span className="n"><CountUp to={o.kept} /></span><span className="k">kept</span></div>
+                <div className="stat"><span className="n"><CountUp to={o.touches} /></span><span className="k">outreach actions</span></div>
+                <div className="stat"><span className="n">0</span><span className="k">human minutes</span></div>
               </div>
+              <p className="small" style={{ marginTop: 'var(--s3)' }}>
+                Those {o.touches} outreach actions are counted from this run. At{' '}
+                {MINUTES_PER_TOUCH} minutes of human attention each — dialling, waiting, writing the
+                note — that is <strong>{humanHours(o.humanMinutes)}</strong> of somebody’s day. The
+                three minutes is the only assumed number on this page; everything it multiplies was
+                counted.
+              </p>
+            </section>
+
+            <section>
+              <p className="eyebrow">Speed to first touch</p>
+              <h2>
+                {o.contacted === 0
+                  ? 'Nothing contacted yet'
+                  : o.medianFirstTouch < 1
+                    ? 'Contacted the minute they arrived'
+                    : `${gapLabel(o.medianFirstTouch)} to first contact`}
+              </h2>
+              <p className="small">
+                {o.contacted} of {o.enquiries} enquiries have been contacted so far. The median gap
+                between an enquiry arriving and the first outreach going out is{' '}
+                <strong>{gapLabel(o.medianFirstTouch)}</strong> — this is the number the whole
+                category sells on, and it is measured here rather than claimed.
+              </p>
+              <p className="small" style={{ marginBottom: 0 }}>
+                The slowest was <strong>{gapLabel(o.slowestFirstTouch)}</strong>, and that is the
+                safety gate rather than a delay: the enquiry arrived after the contact window closed,
+                so the call was queued for the morning instead of being placed at night. Speed is
+                worth having right up to the point where it becomes a call somebody did not consent
+                to receive.
+              </p>
             </section>
 
             <section>
@@ -299,6 +340,8 @@ export default function App() {
             onResetRules={() => { setRules(DEFAULT_RULES); setWorld(booted(DEFAULT_RULES)); setDirty(false) }}
             baseline={baseline}
             current={replayCounts}
+            baselineOutcome={baselineOutcome}
+            currentOutcome={replayOutcome}
             dirty={dirty}
             firedRule={firedRule}
             focusRule={focusRule}
