@@ -486,6 +486,12 @@ tr[data-locked='true'] td { background: var(--g04); color: var(--g70); }
 tr[data-off='true'] td { opacity: 0.4; }
 tr[data-fired='true'] td { animation: fireFlash 900ms var(--ease) both; }
 @keyframes fireFlash { 0% { background: var(--ink); color: var(--paper); } 100% { background: transparent; } }
+/* the flash inverts the row, so the small text has to travel with it — --g55 is
+   a paper token and reads 4.12:1 against ink. Same swap .pipe-node makes above. */
+tr[data-fired='true'] td .faint,
+tr[data-fired='true'] td .muted,
+tr[data-fired='true'] td .row-sub { animation: fireFlashFaint 900ms var(--ease) both; }
+@keyframes fireFlashFaint { 0% { color: var(--g38); } 100% { color: var(--g55); } }
 
 select, input[type='number'] { border: var(--line-firm); background: var(--paper); padding: 3px 5px; border-radius: var(--r); font-size: var(--t-micro); max-width: 100%; }
 .iconbtn { border: var(--line-firm); background: var(--paper); cursor: pointer; padding: 2px 4px; border-radius: var(--r); line-height: 0; }
