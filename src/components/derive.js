@@ -124,6 +124,31 @@ export function ended(world) {
   return world.records.filter((r) => END.has(r.stage)).length
 }
 
+/**
+ * Every record falls in exactly one of three buckets, and the panel has to
+ * account for all fourteen or the claim it is making does not hold.
+ *
+ *   scheduled  still carrying a next action
+ *   ended      reached a terminal stage — doing nothing is correct
+ *   resting    spent its ladder or is otherwise off-funnel with nothing
+ *              scheduled. NOT an end stage: the record and its whole history
+ *              remain, and a rule can still wake it.
+ *
+ * Counting only the first two left six records unexplained at the end of a full
+ * run, directly under the sentence "no enquiry is ever dropped".
+ */
+export function census(world) {
+  let scheduled = 0
+  let ended = 0
+  let resting = 0
+  for (const r of world.records) {
+    if (r.nextAction !== 'none' && r.nextActionAt !== null) scheduled += 1
+    else if (END.has(r.stage)) ended += 1
+    else resting += 1
+  }
+  return { scheduled, ended, resting, total: world.records.length }
+}
+
 export function gateState(gate) {
   if (gate.answer !== null) return 'answered'
   if (gate.refused || gate.asks > 0) return 'asked'

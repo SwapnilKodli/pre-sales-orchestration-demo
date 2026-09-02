@@ -77,8 +77,22 @@ export default function Timeline({ world, selectedId, onSelect }) {
             return (
               <g className="tl-row" key={r.id} data-sel={sel}>
                 <rect className={i % 2 ? 'tl-lane-bg alt' : 'tl-lane-bg'} x={PAD_L} y={y} width={innerW} height={LANE_H} opacity="0.55" />
-                <rect className="tl-hit" x={0} y={y} width={W} height={LANE_H}
-                  onClick={() => onSelect(r.id)}>
+                {/* The lane itself is the control. It carries a tabindex and a
+                    key handler because the timeline is the DEFAULT view, and a
+                    default view that only responds to a mouse is not usable —
+                    the record list is an alternative, not an excuse. */}
+                <rect
+                  className="tl-hit"
+                  x={0} y={y} width={W} height={LANE_H}
+                  tabIndex={0}
+                  role="button"
+                  aria-pressed={sel}
+                  aria-label={`${r.name}, ${r.id}, stage ${r.stage}, ${marks.length} recorded events. Show event log.`}
+                  onClick={() => onSelect(r.id)}
+                  onKeyDown={(ev) => {
+                    if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onSelect(r.id) }
+                  }}
+                >
                   <title>{`${r.name} — ${r.stage}`}</title>
                 </rect>
                 <text className={`tl-name${END.has(r.stage) ? ' dim' : ''}`} x={6} y={cy + 3.5}>

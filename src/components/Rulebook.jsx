@@ -78,8 +78,8 @@ export default function Rulebook({
       </div>
 
       <div style={{ display: 'flex', gap: 'var(--s2)', flexWrap: 'wrap', alignItems: 'center', marginBottom: 'var(--s3)' }}>
-        <button className="btn solid" onClick={onReplay}><Play size={13} strokeWidth={1.8} /> Replay the board</button>
-        <button className="btn ghost" onClick={onResetRules}><RotateCcw size={13} strokeWidth={1.8} /> Restore defaults</button>
+        <button className="btn solid" onClick={onReplay}><Play size={13} strokeWidth={1.8} aria-hidden="true" /> Replay the board</button>
+        <button className="btn ghost" onClick={onResetRules}><RotateCcw size={13} strokeWidth={1.8} aria-hidden="true" /> Restore defaults</button>
         {dirty && <span className="micro faint">edited — the tally below already reflects it</span>}
       </div>
 
@@ -149,10 +149,10 @@ export default function Rulebook({
                 </td>
                 <td style={{ whiteSpace: 'nowrap' }}>
                   <button className="iconbtn" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`move ${r.name} up`}>
-                    <ArrowUp size={12} strokeWidth={1.9} />
+                    <ArrowUp size={12} strokeWidth={1.9} aria-hidden="true" />
                   </button>{' '}
                   <button className="iconbtn" onClick={() => move(i, 1)} disabled={i === rules.length - 1} aria-label={`move ${r.name} down`}>
-                    <ArrowDown size={12} strokeWidth={1.9} />
+                    <ArrowDown size={12} strokeWidth={1.9} aria-hidden="true" />
                   </button>
                 </td>
               </tr>

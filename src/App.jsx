@@ -14,9 +14,11 @@ import { fmt, fmtShort } from './engine/clock.js'
 import { CEILING_PER_HOUR, callsInLastHour } from './engine/safety.js'
 import { LADDER_TOTAL, attemptsSpent } from './engine/checks.js'
 import { END, BOARD_ORDER, Stage as S } from './engine/stages.js'
-import { inFlight } from './components/derive.js'
+import { census } from './components/derive.js'
 
 const SEED = 20310303
+
+const VIEWS = [['timeline', 'Timeline'], ['list', 'Records'], ['map', 'Architecture']]
 
 /**
  * A replay is a fixed budget of passes, not "run until nothing is left". A
@@ -46,6 +48,7 @@ export default function App() {
   const [dirty, setDirty] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
   const [view, setView] = useState('timeline')
+  const tabRefs = useRef({})
   const [focusRule, setFocusRule] = useState(null)
   const rulebookRef = useRef(null)
 
@@ -60,6 +63,12 @@ export default function App() {
       .filter((h) => h.at === world.feed[0].at && h.rule)
       .slice(-1)[0]?.rule ?? null
     : null
+
+  // Pressing Step changes the board and says nothing. One polite live region
+  // carries what the pass did, so the control is usable without sight of it.
+  const announcement = world.feed[0]
+    ? `Pass ${world.steps}. ${world.feed[0].line}`
+    : 'Run reset. No passes yet.'
 
   const jumpToRule = (name) => {
     setFocusRule(name)
@@ -76,6 +85,8 @@ export default function App() {
 
   return (
     <>
+      <a className="skip" href="#console-panel">Skip to the console</a>
+      <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
       <div className="topbar">
         <span className="topbar-id">
           Autonomous Pre-Sales Orchestration <span>· demonstration build</span>
@@ -92,18 +103,18 @@ export default function App() {
         </div>
         <div className="transport">
           <button data-primary="true" onClick={() => setWorld((w) => step(w, rules).world)} disabled={!canStep}>
-            <SkipForward size={13} strokeWidth={1.8} /> Step
+            <SkipForward size={13} strokeWidth={1.8} aria-hidden="true" /> Step
           </button>
           <button onClick={() => setWorld((w) => runMany(w, rules, 40))} disabled={!canStep}>
-            <Play size={13} strokeWidth={1.8} /> Run 40
+            <Play size={13} strokeWidth={1.8} aria-hidden="true" /> Run 40
           </button>
           <button onClick={() => { setWorld(blank()); setSelectedId(null) }}>
-            <RotateCcw size={13} strokeWidth={1.8} /> Reset
+            <RotateCcw size={13} strokeWidth={1.8} aria-hidden="true" /> Reset
           </button>
         </div>
       </div>
 
-      <div className="shell">
+      <main className="shell">
         <header className="hero">
           <div className="rule" />
           <h1>Autonomous Pre-Sales Orchestration</h1>
@@ -124,18 +135,44 @@ export default function App() {
           <div className="console">
             <div className="console-head">
               <div className="tabs" role="tablist" aria-label="console view">
-                {[['timeline', 'Timeline'], ['list', 'Records'], ['map', 'Architecture']].map(([id, label]) => (
-                  <button key={id} role="tab" aria-selected={view === id} onClick={() => setView(id)}>
+                {VIEWS.map(([id, label], i) => (
+                  <button
+                    key={id}
+                    ref={(el) => { tabRefs.current[id] = el }}
+                    id={`tab-${id}`}
+                    role="tab"
+                    aria-selected={view === id}
+                    aria-controls="console-panel"
+                    /* roving tabindex: one stop for the whole group, arrows move
+                       between tabs — the pattern a screen reader expects when it
+                       is told these are tabs */
+                    tabIndex={view === id ? 0 : -1}
+                    onClick={() => setView(id)}
+                    onKeyDown={(ev) => {
+                      const d = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0
+                      if (!d) return
+                      ev.preventDefault()
+                      const next = VIEWS[(i + d + VIEWS.length) % VIEWS.length][0]
+                      setView(next)
+                      tabRefs.current[next]?.focus()
+                    }}
+                  >
                     {label}
                   </button>
                 ))}
               </div>
               <span className="topbar-spacer" />
-              <span className="micro faint mono">{inFlight(world)}/{world.records.length} scheduled</span>
+              <span className="micro faint mono">{census(world).scheduled}/{world.records.length} scheduled</span>
             </div>
 
             <div className="console-body">
-              <div className="console-main">
+              <div
+                className="console-main"
+                id="console-panel"
+                role="tabpanel"
+                aria-labelledby={`tab-${view}`}
+                tabIndex={-1}
+              >
                 {view === 'timeline' && (
                   <Timeline world={world} selectedId={selectedId} onSelect={setSelectedId} />
                 )}
@@ -302,7 +339,7 @@ export default function App() {
           </p>
           <div style={{ marginTop: 'var(--s4)', maxWidth: 520 }}><HonestyLabel /></div>
         </section>
-      </div>
+      </main>
 
       <footer>
         <div className="shell">

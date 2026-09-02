@@ -23,7 +23,7 @@
   --g14: #e4e4e4;
   --g22: #d2d2d2;
   --g38: #b0b0b0;
-  --g55: #8a8a8a;
+  --g55: #6e6e6e; /* >=4.5:1 on paper — this token carries small text */
   --g70: #5c5c5c;
   --g85: #2e2e2e;
 
@@ -98,6 +98,28 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .small { font-size: var(--t-small); line-height: 1.5; }
 .muted { color: var(--g70); }
 .faint { color: var(--g55); }
+
+.skip {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 60;
+  background: var(--ink);
+  color: var(--paper);
+  padding: var(--s2) var(--s4);
+  font-size: var(--t-small);
+}
+.skip:focus { left: 0; }
+
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
 
 .eyebrow {
   font-size: var(--t-micro);
@@ -254,6 +276,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .tl-offscale { fill: var(--g55); }
 .tl-row:hover .tl-hit { fill: var(--g08); }
 .tl-hit { fill: transparent; cursor: pointer; }
+/* An SVG element cannot show the page's outline reliably, so the lane draws its
+   own focus ring. */
+.tl-hit:focus { outline: none; }
+.tl-hit:focus-visible { fill: var(--g08); stroke: var(--ink); stroke-width: 2; }
 .tl-row[data-sel='true'] .tl-hit { fill: var(--g08); }
 
 .legend { display: flex; flex-wrap: wrap; gap: var(--s4); margin-top: var(--s3); }
@@ -558,7 +584,7 @@ footer { border-top: 1px solid var(--ink); margin-top: var(--s8); padding: var(-
   max-width: 78ch;
 }
 .incident:first-child { border-top: 0; padding-top: 0; }
-.incident-n { font-size: var(--t-small); color: var(--g38); padding-top: 3px; }
+.incident-n { font-size: var(--t-small); color: var(--g55); padding-top: 3px; }
 .incident h3 { margin-bottom: var(--s2); }
 
 .incident-dl { margin: 0; display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 2px var(--s3); }
@@ -592,8 +618,30 @@ footer { border-top: 1px solid var(--ink); margin-top: var(--s8); padding: var(-
   content: counter(p, decimal-leading-zero);
   font-family: var(--mono);
   font-size: var(--t-small);
-  color: var(--g38);
+  color: var(--g55);
   padding-top: 2px;
 }
 .principles li strong { display: block; margin-bottom: 3px; }
 .principles li span { font-size: var(--t-small); color: var(--g70); line-height: 1.55; }
+
+/* ══════════════════════════════════════════════════════════ touch targets */
+
+/*
+ * Density is the point on the data surfaces, so this is scoped to coarse
+ * pointers rather than to a width: a mouse keeps the tight rhythm, a finger
+ * gets a target it can actually hit. 44px is the smallest reliable one.
+ */
+@media (pointer: coarse) {
+  .chip,
+  .tabs button,
+  .transport button,
+  .btn {
+    min-height: 44px;
+    padding-top: var(--s2);
+    padding-bottom: var(--s2);
+  }
+  .iconbtn { min-width: 40px; min-height: 40px; }
+  .row { padding-top: var(--s3); padding-bottom: var(--s3); }
+  .log-ref { display: inline-block; padding: var(--s1) 0; }
+  select, input[type='number'] { min-height: 36px; }
+}
