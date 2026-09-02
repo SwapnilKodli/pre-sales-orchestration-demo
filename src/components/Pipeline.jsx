@@ -85,7 +85,7 @@ export default function Pipeline({ now }) {
         <textarea id="inbound" className="msg-input" value={text} onChange={(e) => setText(e.target.value)} />
         <div style={{ display: 'flex', gap: 'var(--s3)', alignItems: 'center', flexWrap: 'wrap' }}>
           <button className="btn solid" onClick={() => setSent(text)}>
-            <Send size={13} strokeWidth={1.8} /> Send
+            <Send size={13} strokeWidth={1.8} aria-hidden="true" /> Send
           </button>
           <label className="micro muted" style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
             <input type="checkbox" checked={windowOpen} onChange={(e) => setWindowOpen(e.target.checked)} />

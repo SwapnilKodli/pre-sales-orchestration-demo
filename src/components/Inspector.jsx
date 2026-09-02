@@ -1,6 +1,6 @@
 import React from 'react'
 import { Stage, Meter } from './Common.jsx'
-import { KIND_LABEL, REFUSAL_KINDS, gateState, GATE_STATE_TEXT, inFlight, ended } from './derive.js'
+import { KIND_LABEL, REFUSAL_KINDS, gateState, GATE_STATE_TEXT, census } from './derive.js'
 import { fmt, fmtShort } from '../engine/clock.js'
 import { LADDER_TOTAL, attemptsSpent } from '../engine/checks.js'
 import { END, STAGE_BLURB, Stage as S } from '../engine/stages.js'
@@ -15,14 +15,17 @@ import { GATE_LABELS } from '../engine/seed.js'
 export default function Inspector({ world, record, onJumpToRule }) {
   if (!record) {
     const parked = world.records.filter((r) => r.stage === S.PARKED && r.nextActionAt)
+    const c = census(world)
     return (
       <>
         <div className="insp-head">
           <p className="eyebrow" style={{ marginBottom: 6 }}>No enquiry is ever dropped</p>
           <p className="small" style={{ marginBottom: 8 }}>
-            <strong>{inFlight(world)}</strong> of {world.records.length} records still carry a
-            scheduled next action. <strong>{ended(world)}</strong> reached an end stage, where doing
-            nothing is the correct answer.
+            <strong>{c.scheduled}</strong> of {c.total} records still carry a scheduled next action.
+            {c.ended > 0 && <> <strong>{c.ended}</strong> reached an end stage, where doing nothing
+              is the correct answer.</>}
+            {c.resting > 0 && <> <strong>{c.resting}</strong> spent the contact ladder — outreach
+              stops, the record and its whole history stay.</>}
           </p>
           {parked.map((p) => (
             <p className="micro muted" key={p.id} style={{ marginBottom: 4 }}>
