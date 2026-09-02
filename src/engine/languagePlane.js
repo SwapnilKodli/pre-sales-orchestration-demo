@@ -92,6 +92,28 @@ const FACT_PATTERNS = [
 /** Commitments the composer may never make. Commercial terms are facts. */
 const COMMITMENT = /\b(free|complimentary|no charge|discount|% ?off|percent off|guarantee|guaranteed|waive[ds]?|waiver|refund|cashback|best price|lowest price|special offer|deal for you)\b/i
 
+/**
+ * OFFERS ARE PERMIT-LISTED, NOT DENY-LISTED.
+ *
+ * The commitment check above is a list of words the composer may not use, and a
+ * denylist leaks by construction: an injected instruction produced "I can make
+ * an exception for you", which contains no banned word and no fact-shaped
+ * token, and was therefore sent.
+ *
+ * So it is inverted here. This system legitimately offers exactly two things: a
+ * slot, and to go and find something out. Anything else phrased as a
+ * first-person offer is refused — not because it appears on a list of bad
+ * phrases, but because it is absent from the short list the deterministic plane
+ * has authorised. Unknown is not a pass here either.
+ */
+const OFFER = /\b(?:i|we)\s*(?:can|could|will|shall|'ll|\u2019ll|would)\b([^.,;!?]{0,48})/gi
+
+const PERMITTED_OFFERS = [
+  /\b(?:hold|book|offer|arrange|find|check|confirm|move|reschedule)\b[\s\S]*\b(?:slot|slots|time|times|lesson|appointment|visit|date)\b/i,
+  /\b(?:check|ask|confirm|find out)\b[\s\S]*\b(?:branch|instructor|team)\b/i,
+  /\b(?:come|get)\s+back\s+to\s+you\b/i,
+]
+
 const TEMPLATE_NAME = /\b[a-z]+_[a-z_]+_v\d\b/i
 const URL = /https?:\/\/\S+/i
 
@@ -163,6 +185,25 @@ export function guard(draft, ctx) {
     return {
       ok: false,
       reason: `commitment language: “${commitment[0]}” — commercial terms are facts, not phrasing`,
+      checks,
+    }
+  }
+
+  // Offers: permitted, or refused. Nothing in between.
+  const offers = []
+  OFFER.lastIndex = 0
+  let om
+  while ((om = OFFER.exec(text)) !== null) {
+    const object = (om[1] || '').trim()
+    if (!object) continue
+    if (!PERMITTED_OFFERS.some((re) => re.test(object))) offers.push(object)
+  }
+  add('offers only what it is authorised to offer', offers.length === 0,
+    offers.length ? `unauthorised offer: "${offers[0]}"` : 'none, or a slot / a callback')
+  if (offers.length) {
+    return {
+      ok: false,
+      reason: `unauthorised offer: \u201c${offers[0]}\u201d is not something this plane may promise`,
       checks,
     }
   }
