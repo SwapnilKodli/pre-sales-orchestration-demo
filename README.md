@@ -1,14 +1,14 @@
 # Autonomous Pre-Sales Orchestration — demonstration build
 
-**I designed and built this system, and it runs in production**: an enquiry arrives, and a machine
+**Browser-based reconstruction of Project NOBODY**, an autonomous pre-sales orchestration system I designed during my Revspot internship. In this synthetic demonstration, an enquiry arrives, and a machine
 carries it to a booked appointment — deciding when to call, when to stay quiet, when to give up, and
 when to say nothing at all, with no person in the loop.
 
 This repository is a reconstruction of its architecture, rebuilt from scratch on synthetic data and
 running entirely in the browser. The demo is a rebuild. The thinking is not.
 
-Zero human minutes from enquiry to booked appointment. On the production system this reconstructs,
-analysis of 2,050 recorded calls identified the two behaviours that most raise site-visit
+The simulation demonstrates a path from enquiry to booked appointment without human orchestration; it does not establish production-wide automation or adoption. On the production system this reconstructs,
+analysis of recorded calls investigated behaviours associated with site-visit
 commitment — one of them is a rulebook row here; the other is deliberately out of scope, because it
 is a commercial commitment, and commercial commitments are facts rather than phrasing.
 
@@ -112,6 +112,10 @@ failure — a good lead quietly killed — the one the data is structurally inca
 - **There is no model here.** The composer in the language plane is a stand-in that reproduces two
   failure modes — complying with an instruction hidden in an inbound message, and stating a figure
   it was never given. The guards that catch both are the real mechanism, and they are the point.
+
+## Publication boundaries
+
+This is a standalone synthetic demonstration, not the original employer code or a production deployment. Review ownership, employment agreements, historical commits and any employer-derived details before publishing its source. Synthetic data alone does not establish disclosure rights.
 
 ## Deployment
 
